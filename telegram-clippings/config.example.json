@@ -1,0 +1,6 @@
+{
+  "proxy_url": "https://crosspoint-telegram-proxy.vercel.app/api/tg",
+  "bot_token": "PEGAR_TOKEN_DE_BOTFATHER",
+  "chat_id": "PEGAR_TU_CHAT_ID",
+  "attach_txt": true
+}

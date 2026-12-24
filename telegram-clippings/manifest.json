@@ -1,0 +1,6 @@
+{
+  "title": "Telegram Clippings",
+  "description": "Envía los clippings del lector a un bot de Telegram",
+  "version": "1.0.0.001",
+  "mount": "settings"
+}
