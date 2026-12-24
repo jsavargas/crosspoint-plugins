@@ -69,6 +69,13 @@ CrossPoint.registerPlugin((container, api) => {
   recentsContainer.style.minHeight = '60px';
   viewList.appendChild(recentsContainer);
 
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
   async function loadRecentClippings() {
     try {
       const res = await fetch('/download?path=' + encodeURIComponent('/My Clippings.txt'));
@@ -86,12 +93,12 @@ CrossPoint.registerPlugin((container, api) => {
       }
       let html = '';
       for (const entry of last10) {
-        const header = entry.book + (entry.author ? ' (' + entry.author + ')' : '');
-        const loc = entry.location ? '\n' + entry.location : '';
-        const textPreview = entry.text.length > 120 ? entry.text.slice(0, 120) + '…' : entry.text;
+        const header = escapeHtml(entry.book) + (entry.author ? ' (' + escapeHtml(entry.author) + ')' : '');
+        const loc = entry.location ? '<br>' + escapeHtml(entry.location) : '';
+        const fullText = escapeHtml(entry.text);
         html += '<div style="margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed #ccc;">';
         html += '<div><strong>' + header + '</strong>' + loc + '</div>';
-        html += '<div style="font-size: 12px; color: #666; margin-top: 2px;">' + textPreview + '</div>';
+        html += '<div style="font-size: 12px; color: #666; margin-top: 2px; white-space: pre-wrap;">' + fullText + '</div>';
         html += '</div>';
       }
       recentsContainer.innerHTML = html;
