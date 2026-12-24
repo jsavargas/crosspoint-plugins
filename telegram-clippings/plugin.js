@@ -18,6 +18,91 @@ CrossPoint.registerPlugin((container, api) => {
   intro.textContent = 'Envía cada clipping del lector como mensaje independiente y, al final, el archivo My Clippings.txt.';
   container.appendChild(intro);
 
+  // --- Pestañas: Lista / Config ---
+  const tabBar = document.createElement('div');
+  tabBar.style.display = 'flex';
+  tabBar.style.gap = '8px';
+  tabBar.style.margin = '12px 0';
+  tabBar.style.borderBottom = '1px solid #ddd';
+  tabBar.style.paddingBottom = '8px';
+
+  const tabListBtn = document.createElement('button');
+  tabListBtn.textContent = 'Lista';
+  const tabConfigBtn = document.createElement('button');
+  tabConfigBtn.textContent = 'Config';
+  tabBar.append(tabListBtn, tabConfigBtn);
+  container.appendChild(tabBar);
+
+  const viewList = document.createElement('div');
+  const viewConfig = document.createElement('div');
+  container.append(viewList, viewConfig);
+
+  function setActiveTab(tab) {
+    const isList = tab === 'list';
+    viewList.style.display = isList ? '' : 'none';
+    viewConfig.style.display = isList ? 'none' : '';
+    tabListBtn.style.fontWeight = isList ? 'bold' : 'normal';
+    tabConfigBtn.style.fontWeight = isList ? 'normal' : 'bold';
+    tabListBtn.style.textDecoration = isList ? 'underline' : 'none';
+    tabConfigBtn.style.textDecoration = isList ? 'none' : 'underline';
+  }
+  tabListBtn.addEventListener('click', () => setActiveTab('list'));
+  tabConfigBtn.addEventListener('click', () => setActiveTab('config'));
+
+  // --- Vista: Lista (últimos 10 clippings) ---
+  const recentsTitle = document.createElement('h3');
+  recentsTitle.textContent = 'Últimos 10 clippings';
+  recentsTitle.style.marginTop = '0';
+  recentsTitle.style.marginBottom = '8px';
+  recentsTitle.style.fontSize = '14px';
+  recentsTitle.style.color = '#555';
+  viewList.appendChild(recentsTitle);
+
+  const refreshBtn = document.createElement('button');
+  refreshBtn.textContent = 'Actualizar lista';
+  refreshBtn.style.marginBottom = '8px';
+  viewList.appendChild(refreshBtn);
+
+  const recentsContainer = document.createElement('div');
+  recentsContainer.style.borderTop = '1px solid #ddd';
+  recentsContainer.style.paddingTop = '8px';
+  recentsContainer.style.minHeight = '60px';
+  viewList.appendChild(recentsContainer);
+
+  async function loadRecentClippings() {
+    try {
+      const res = await fetch('/download?path=' + encodeURIComponent('/My Clippings.txt'));
+      if (!res.ok) {
+        recentsContainer.innerHTML = '<p style="color:#b00">No se pudo leer My Clippings.txt</p>';
+        return;
+      }
+      const raw = await res.text();
+      const entries = parseClippings(raw);
+      // Tomar los últimos 10 (o el último si hay menos)
+      const last10 = entries.slice(-10);
+      if (last10.length === 0) {
+        recentsContainer.innerHTML = '<p>No hay clippings en My Clippings.txt</p>';
+        return;
+      }
+      let html = '';
+      for (const entry of last10) {
+        const header = entry.book + (entry.author ? ' (' + entry.author + ')' : '');
+        const loc = entry.location ? '\n' + entry.location : '';
+        const textPreview = entry.text.length > 120 ? entry.text.slice(0, 120) + '…' : entry.text;
+        html += '<div style="margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed #ccc;">';
+        html += '<div><strong>' + header + '</strong>' + loc + '</div>';
+        html += '<div style="font-size: 12px; color: #666; margin-top: 2px;">' + textPreview + '</div>';
+        html += '</div>';
+      }
+      recentsContainer.innerHTML = html;
+    } catch (e) {
+      recentsContainer.innerHTML = '<p style="color:#b00">Error al cargar clippings</p>';
+    }
+  }
+
+  refreshBtn.addEventListener('click', () => loadRecentClippings());
+
+  // --- Vista: Config (formulario, botones de envío, logs) ---
   const form = document.createElement('div');
   const proxyLabel = document.createElement('label');
   proxyLabel.textContent = 'URL del wrapper de Vercel (recomendado): ';
@@ -85,7 +170,7 @@ CrossPoint.registerPlugin((container, api) => {
   saveBtn.textContent = 'Guardar ajustes';
   saveBtn.style.marginTop = '8px';
   form.appendChild(saveBtn);
-  container.appendChild(form);
+  viewConfig.appendChild(form);
 
   const attachLabel = document.createElement('label');
   attachLabel.style.display = 'block';
@@ -95,7 +180,7 @@ CrossPoint.registerPlugin((container, api) => {
   attachCheck.checked = true;
   attachLabel.appendChild(attachCheck);
   attachLabel.appendChild(document.createTextNode(' Adjuntar My Clippings.txt al finalizar'));
-  container.appendChild(attachLabel);
+  viewConfig.appendChild(attachLabel);
 
   const buttons = document.createElement('div');
   buttons.style.marginTop = '12px';
@@ -105,16 +190,19 @@ CrossPoint.registerPlugin((container, api) => {
   allBtn.textContent = 'Enviar todos';
   allBtn.style.marginLeft = '8px';
   buttons.append(newBtn, allBtn);
-  container.appendChild(buttons);
+  viewList.appendChild(buttons);
 
   const status = document.createElement('p');
   status.textContent = 'Listo.';
-  container.appendChild(status);
+  viewList.appendChild(status);
 
   const logBar = document.createElement('div');
   logBar.style.marginTop = '8px';
   const diagBtn = document.createElement('button');
   diagBtn.textContent = 'Probar conexión';
+  const testBtn = document.createElement('button');
+  testBtn.textContent = 'Enviar prueba a Telegram';
+  testBtn.style.marginLeft = '8px';
   const logsLink = document.createElement('a');
   logsLink.href = api.pluginFile('logs.txt');
   logsLink.target = '_blank';
@@ -123,8 +211,24 @@ CrossPoint.registerPlugin((container, api) => {
   clearLogsBtn.textContent = 'Borrar logs';
   clearLogsBtn.style.marginLeft = '8px';
   logsLink.style.marginLeft = '8px';
-  logBar.append(diagBtn, logsLink, clearLogsBtn);
-  container.appendChild(logBar);
+  logBar.append(diagBtn, testBtn, clearLogsBtn, logsLink);
+  viewConfig.appendChild(logBar);
+
+  const diagResult = document.createElement('pre');
+  diagResult.style.marginTop = '8px';
+  diagResult.style.padding = '8px';
+  diagResult.style.background = '#f7f7f7';
+  diagResult.style.border = '1px solid #ddd';
+  diagResult.style.borderRadius = '4px';
+  diagResult.style.fontSize = '12px';
+  diagResult.style.whiteSpace = 'pre-wrap';
+  diagResult.style.display = 'none';
+  viewConfig.appendChild(diagResult);
+
+  function showDiagResult(text) {
+    diagResult.style.display = '';
+    diagResult.textContent = text;
+  }
 
   function setStatus(text) { status.textContent = text; }
 
@@ -181,35 +285,48 @@ CrossPoint.registerPlugin((container, api) => {
   async function logDeviceStatus() {
     try {
       const r = await fetch('/api/status');
-      if (!r.ok) { await appendLog('DIAG /api/status HTTP ' + r.status); return; }
+      if (!r.ok) {
+        const line = 'DIAG /api/status HTTP ' + r.status;
+        await appendLog(line);
+        return line;
+      }
       const st = await r.json();
-      await appendLog('DIAG dispositivo: mode=' + st.mode + ' ip=' + st.ip + ' rssi=' + st.rssi +
-        ' freeHeap=' + st.freeHeap + ' firmware=' + st.version);
+      const line = 'DIAG dispositivo: mode=' + st.mode + ' ip=' + st.ip + ' rssi=' + st.rssi +
+        ' freeHeap=' + st.freeHeap + ' firmware=' + st.version;
+      await appendLog(line);
       if (st.mode !== 'STA') await appendLog('DIAG: modo ' + st.mode + ' (sin salida a internet en AP).');
+      return line;
     } catch (e) {
-      await appendLog('DIAG /api/status error: ' + (e && e.message ? e.message : String(e)));
+      const line = 'DIAG /api/status error: ' + (e && e.message ? e.message : String(e));
+      await appendLog(line);
+      return line;
     }
   }
 
   async function probe(label, url) {
     try {
       const res = await api.relay('GET', url, {}, '');
-      await appendLog('DIAG ' + label + ': HTTP upstream=' + res.status + ' body=' + res.body.slice(0, 80).replace(/\s+/g, ' '));
+      const line = 'DIAG ' + label + ': HTTP upstream=' + res.status + ' body=' + res.body.slice(0, 80).replace(/\s+/g, ' ');
+      await appendLog(line);
+      return line;
     } catch (e) {
-      await appendLog('DIAG ' + label + ' FALLÓ: ' + (e && e.message ? e.message : String(e)));
+      const line = 'DIAG ' + label + ' FALLÓ: ' + (e && e.message ? e.message : String(e));
+      await appendLog(line);
+      return line;
     }
   }
 
   async function runDiagnostics() {
     if (busy) return;
     setBusy(true);
+    showDiagResult('Ejecutando diagnóstico…');
+    const lines = [];
     try {
       await appendLog('--- Diagnóstico de conexión ---');
-      await logDeviceStatus();
-      await probe('http://example.com (DNS + TCP 80, sin TLS)', 'http://example.com/');
-      await probe('https://1.1.1.1 (TCP 443 + TLS, sin DNS)', 'https://1.1.1.1/');
-      await probe('https://example.com (DNS + TCP 443 + TLS)', 'https://example.com/');
-      await probe('getMe sin token', 'https://api.telegram.org/getMe');
+      lines.push(await logDeviceStatus());
+      lines.push(await probe('http://example.com (DNS + TCP 80, sin TLS)', 'http://example.com/'));
+      lines.push(await probe('https://1.1.1.1 (TCP 443 + TLS, sin DNS)', 'https://1.1.1.1/'));
+      lines.push(await probe('https://example.com (DNS + TCP 443 + TLS)', 'https://example.com/'));
       const cfg = await readConfig();
       const target = apiTarget(cfg);
       if (target.base) {
@@ -217,12 +334,53 @@ CrossPoint.registerPlugin((container, api) => {
           const payload = (target.viaProxy && target.token) ? { bot_token: target.token } : {};
           const res = await api.relay('POST', target.base + '/getMe',
             authHeaders(cfg, { 'Content-Type': 'application/json' }), JSON.stringify(payload));
-          await appendLog('DIAG getMe del bot: HTTP upstream=' + res.status + ' body=' + res.body.slice(0, 160));
+          const line = 'DIAG getMe del bot: HTTP upstream=' + res.status + ' body=' + res.body.slice(0, 160);
+          await appendLog(line);
+          lines.push(line);
         } catch (e) {
-          await appendLog('DIAG getMe del bot FALLÓ: ' + (e && e.message ? e.message : String(e)));
+          const line = 'DIAG getMe del bot FALLÓ: ' + (e && e.message ? e.message : String(e));
+          await appendLog(line);
+          lines.push(line);
         }
       }
       setStatus('Diagnóstico guardado en logs.txt');
+      showDiagResult(lines.join('\n\n'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runTestMessage() {
+    if (busy) return;
+    setBusy(true);
+    showDiagResult('Enviando prueba…');
+    try {
+      const cfg = await readConfig();
+      const target = apiTarget(cfg);
+      const chatId = (cfg.chat_id || '').trim();
+      if (!chatId || (!target.viaProxy && !target.token)) {
+        setStatus('Configura el token (o la URL del wrapper) y el chat_id antes de probar.');
+        showDiagResult('No se envió: falta token/wrapper o chat_id. Guarda los ajustes primero.');
+        return;
+      }
+      const testText = '✅ Prueba de conexión desde CrossPoint Telegram Clippings — ' + new Date().toLocaleString();
+      setStatus('Enviando mensaje de prueba…');
+      await appendLog('Prueba manual: enviando mensaje de prueba…');
+      const result = await sendMessage(cfg, target, chatId, testText);
+      if (result.ok) {
+        setStatus('Mensaje de prueba enviado.');
+        showDiagResult('✅ Mensaje de prueba enviado correctamente a Telegram.');
+        await appendLog('Prueba manual: mensaje de prueba OK.');
+      } else {
+        setStatus('Error en la prueba: ' + result.detail);
+        showDiagResult('❌ Error enviando mensaje de prueba: ' + result.detail);
+        await appendLog('Prueba manual FALLÓ: ' + result.detail);
+      }
+    } catch (e) {
+      const msg = e && e.message ? e.message : String(e);
+      setStatus('Error: ' + msg + ' (ver logs.txt)');
+      showDiagResult('❌ Excepción enviando prueba: ' + msg);
+      await appendLog('Prueba manual EXCEPCIÓN: ' + msg);
     } finally {
       setBusy(false);
     }
@@ -319,7 +477,7 @@ CrossPoint.registerPlugin((container, api) => {
     if (target.viaProxy && target.token) payload.bot_token = target.token;
     const res = await api.relay('POST', target.base + '/sendMessage',
       authHeaders(cfg, { 'Content-Type': 'application/json' }), JSON.stringify(payload));
-    return checkTelegram(res, 'getMe');
+    return checkTelegram(res, 'message');
   }
 
   async function sendDocument(cfg, target, chatId, filename, content) {
@@ -347,6 +505,8 @@ CrossPoint.registerPlugin((container, api) => {
     newBtn.disabled = value;
     allBtn.disabled = value;
     saveBtn.disabled = value;
+    diagBtn.disabled = value;
+    testBtn.disabled = value;
   }
 
   async function runSend(sendAll) {
@@ -450,6 +610,9 @@ CrossPoint.registerPlugin((container, api) => {
       }
       setStatus(summary);
       await appendLog('Fin: ' + summary + '.');
+
+      // Si quedó algo nuevo enviado, refresca la vista de lista también.
+      if (okCount > 0) loadRecentClippings();
     } catch (e) {
       const msg = e && e.message ? e.message : String(e);
       setStatus('Error: ' + msg + ' (ver logs.txt)');
@@ -460,6 +623,7 @@ CrossPoint.registerPlugin((container, api) => {
   }
 
   diagBtn.addEventListener('click', () => runDiagnostics());
+  testBtn.addEventListener('click', () => runTestMessage());
   newBtn.addEventListener('click', () => runSend(false));
   allBtn.addEventListener('click', () => runSend(true));
 
@@ -517,4 +681,8 @@ CrossPoint.registerPlugin((container, api) => {
       await appendLog('Error guardando preferencia de archivo: ' + (e && e.message ? e.message : String(e)));
     }
   });
+
+  // Iniciar en la vista de Lista y cargarla.
+  setActiveTab('list');
+  loadRecentClippings();
 });
