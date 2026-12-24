@@ -51,7 +51,7 @@ CrossPoint.registerPlugin((container, api) => {
 
   // --- Vista: Lista (últimos 10 clippings) ---
   const recentsTitle = document.createElement('h3');
-  recentsTitle.textContent = 'Últimos 10 clippings';
+  recentsTitle.textContent = 'Últimos 20 clippings';
   recentsTitle.style.marginTop = '0';
   recentsTitle.style.marginBottom = '8px';
   recentsTitle.style.fontSize = '14px';
@@ -85,14 +85,14 @@ CrossPoint.registerPlugin((container, api) => {
       }
       const raw = await res.text();
       const entries = parseClippings(raw);
-      // Tomar los últimos 10 (o el último si hay menos)
-      const last10 = entries.slice(-10);
-      if (last10.length === 0) {
+      // Tomar los últimos 20 (o todos los que haya si son menos)
+      const last20 = entries.slice(-20);
+      if (last20.length === 0) {
         recentsContainer.innerHTML = '<p>No hay clippings en My Clippings.txt</p>';
         return;
       }
       let html = '';
-      for (const entry of last10) {
+      for (const entry of last20) {
         const header = escapeHtml(entry.book) + (entry.author ? ' (' + escapeHtml(entry.author) + ')' : '');
         const loc = entry.location ? '<br>' + escapeHtml(entry.location) : '';
         const fullText = escapeHtml(entry.text);
